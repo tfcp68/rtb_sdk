@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Callable, Iterable, Literal, TypedDict
+from typing import Callable, Iterable, Literal, NotRequired, TypedDict
 
 from rtb_sdk.schemas.auction_schemas import Ad, AdId, FullTag, VocabName, RawTag
 from rtb_sdk.constants.balancer_constants import OBJECTIVES
@@ -239,11 +239,16 @@ class BidForecastParams(SeasonalBalancingParams, total=False):
     min_bid:             float                  # lower CPM bound for the search
     ads:                 dict[AdId, Ad]         # competitors (modes 1–4)
     current_report:      BalanceResult          # current distribution (basis for the cannibalization Δ)
-    search_accuracy:     float                  # accuracy of the binary search over CPM
+    search_accuracy:     float                  # fallback price-grid spacing (default 0.5)
     max_cannibalization: float                  # cannibalization threshold (mode 4 only)
-    max_bid:             float                  # upper bound of the sweep (internal mode)
+    max_bid:             float                  # upper CPM bound; inferred from budget/goal if omitted
     n_points:            int                    # sweep points (internal mode, default 50)
     mode:                ForecastMode           # 1..4
+    bid_tick:            float                  # grid spacing; defaults to search_accuracy (0.5)
+    max_evaluations:     int                    # LP measurement limit (default 10000)
+    search_method:       Literal['discrete_grid', 'adaptive_grid']
+    allow_counter_offer: bool                   # fallback after proven infeasibility (default False)
+    counter_offer_margin_percent: float         # forecast haircut, strictly between 0 and 100 (default 10)
 
 
 # ---------------------------------------------------------------------------
@@ -261,6 +266,40 @@ class BidForecastResult(TypedDict):
     expected_impressions: int                           # impressions at recommended_bid
     expected_spend:       float                         # expected_impressions × recommended_bid / 1000
     cannibalization:      CannibalizationReport | None  # None if there are no competitors
+    is_counter_offer:     NotRequired[bool]
+    guaranteed_impressions: NotRequired[int]            # conservative offer, not a confidence bound
+
+
+class BidEvaluation(TypedDict):
+    bid: float
+    feasible: bool
+    admissible: bool  # constraints satisfied, possibly below min_impressions
+    reason: str | None
+    expected_impressions: int
+    expected_spend: float
+    cannibalization: CannibalizationReport | None
+    report: BalanceResult | None
+
+
+class BidSearchInfo(TypedDict):
+    method: Literal['discrete_grid', 'adaptive_grid']
+    bid_tick: float
+    evaluations: int
+    evaluated_bids: list[float]
+    optimality: Literal['grid', 'unresolved']
+
+
+class BidForecastDetailedResult(TypedDict):
+    status: Literal['feasible', 'infeasible', 'search_exhausted', 'counter_offer']
+    recommended_bid: float | None
+    expected_impressions: int
+    expected_spend: float
+    cannibalization: CannibalizationReport | None
+    report: BalanceResult | None
+    best_effort: BidEvaluation | None
+    reason: str | None
+    search: BidSearchInfo
+    guaranteed_impressions: NotRequired[int]
 
 
 class OpportunityResult(TypedDict):

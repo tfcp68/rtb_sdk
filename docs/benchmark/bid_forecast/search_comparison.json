@@ -1,0 +1,979 @@
+{
+  "python": "3.12.7",
+  "scope": "synthetic LP audit; grid step 0.5 CPM plus upper endpoint",
+  "cases": [
+    {
+      "name": "control_free",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 1.0,
+        "max_bid": 100.0,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 1.00604248046875,
+          "expected_impressions": 1000,
+          "expected_spend": 1.00604248046875,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 0
+            },
+            "relative": {
+              "ad_comp": 0.0
+            },
+            "total": 0
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 1.0,
+          "impressions": 1000,
+          "spend": 1.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_comp": 5000,
+            "ad_new": 1000
+          }
+        },
+        "evaluations": 199,
+        "feasible_points": 199
+      },
+      "elapsed_seconds": 0.144974
+    },
+    {
+      "name": "control_fixed",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 1.0,
+        "max_bid": 100.0,
+        "search_accuracy": 0.01,
+        "mode": 2
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 1.00604248046875,
+          "expected_impressions": 3000,
+          "expected_spend": 3.01812744140625,
+          "cannibalization": null
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 1.0,
+          "impressions": 3000,
+          "spend": 3.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_comp": 3000,
+            "ad_new": 3000
+          }
+        },
+        "evaluations": 199,
+        "feasible_points": 199
+      },
+      "elapsed_seconds": 0.102896
+    },
+    {
+      "name": "control_min_volume",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 1.0,
+        "max_bid": 100.0,
+        "search_accuracy": 0.01,
+        "mode": 3
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 1.00604248046875,
+          "expected_impressions": 1000,
+          "expected_spend": 1.00604248046875,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 0
+            },
+            "relative": {
+              "ad_comp": 0.0
+            },
+            "total": 0
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 1.0,
+          "impressions": 1000,
+          "spend": 1.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_comp": 5000,
+            "ad_new": 1000
+          }
+        },
+        "evaluations": 199,
+        "feasible_points": 199
+      },
+      "elapsed_seconds": 0.159456
+    },
+    {
+      "name": "equal_bounds",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {},
+        "current_report": {},
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 10.0,
+        "max_bid": 10.0,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 10.0,
+          "expected_impressions": 0,
+          "expected_spend": 0.0,
+          "cannibalization": {
+            "per_ad": {},
+            "relative": {},
+            "total": 0
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 10.0,
+          "impressions": 6000,
+          "spend": 60.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_new": 6000
+          }
+        },
+        "evaluations": 1,
+        "feasible_points": 1
+      },
+      "elapsed_seconds": 0.00045
+    },
+    {
+      "name": "maximize_competitor_60",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 10000,
+            "cpm": 60,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "maximize",
+        "min_bid": 1.0,
+        "max_bid": 100.0,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 1.0,
+          "expected_impressions": 0,
+          "expected_spend": 0.0,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 3000
+            },
+            "relative": {
+              "ad_comp": 100.0
+            },
+            "total": 3000
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 100.0,
+          "impressions": 1000,
+          "spend": 100.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_comp": 5000,
+            "ad_new": 1000
+          }
+        },
+        "evaluations": 199,
+        "feasible_points": 80
+      },
+      "elapsed_seconds": 0.105626
+    },
+    {
+      "name": "cannibalization_disconnected",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 1.0,
+        "max_bid": 100.0,
+        "search_accuracy": 0.01,
+        "mode": 4,
+        "max_cannibalization": 0
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 33.3272705078125,
+          "expected_impressions": 3000,
+          "expected_spend": 99.9818115234375,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 0
+            },
+            "relative": {
+              "ad_comp": 0.0
+            },
+            "total": 0
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 1.0,
+          "impressions": 1000,
+          "spend": 1.0,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_comp": 5000,
+            "ad_new": 1000
+          }
+        },
+        "evaluations": 199,
+        "feasible_points": 153
+      },
+      "elapsed_seconds": 0.130841
+    },
+    {
+      "name": "impossible_target",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 9000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 1.0,
+        "max_bid": 50.0,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 11.11111111111111,
+          "expected_impressions": 0,
+          "expected_spend": 0.0,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 3000
+            },
+            "relative": {
+              "ad_comp": 100.0
+            },
+            "total": 3000
+          }
+        }
+      },
+      "grid": {
+        "status": "no_feasible_on_grid",
+        "selected": null,
+        "evaluations": 99,
+        "feasible_points": 0
+      },
+      "elapsed_seconds": 0.073999
+    },
+    {
+      "name": "reversed_bounds",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {
+          "ad_comp": {
+            "id": "ad_comp",
+            "targets": {
+              "value": {
+                "geo": [
+                  "msk"
+                ]
+              }
+            },
+            "volume": 5000,
+            "cpm": 10.0,
+            "min_vol": 0,
+            "ad_frequency_limit": {
+              "value": {
+                "d": 99999
+              }
+            }
+          }
+        },
+        "current_report": {
+          "ad_comp": 3000
+        },
+        "max_budget": 100.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 0.0,
+        "bid_direction": "minimize",
+        "min_bid": 20.0,
+        "max_bid": 10.0,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 10.0,
+          "expected_impressions": 0,
+          "expected_spend": 0.0,
+          "cannibalization": {
+            "per_ad": {
+              "ad_comp": 3000
+            },
+            "relative": {
+              "ad_comp": 100.0
+            },
+            "total": 3000
+          }
+        }
+      },
+      "grid": {
+        "status": "invalid_input",
+        "selected": null,
+        "evaluations": 0
+      },
+      "elapsed_seconds": 2.7e-05
+    },
+    {
+      "name": "tolerance_needed",
+      "params": {
+        "period": {
+          "period_start": "2024-01-01 00:00:00+00:00",
+          "period_end": "2024-01-01 02:00:00+00:00"
+        },
+        "seasonal_context": {
+          "mode": "hour_of_day",
+          "context": {
+            "0": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            },
+            "1": {
+              "weight": 0.5,
+              "user_activity_ratio": {},
+              "tags_probability": null
+            }
+          }
+        },
+        "total_traffic_volume": 10000,
+        "tag_probabilities": {
+          "geo:msk": 0.6,
+          "geo:spb": 0.4
+        },
+        "vocabs": {
+          "geo": [
+            "geo:msk",
+            "geo:spb"
+          ]
+        },
+        "ad": {
+          "id": "ad_new",
+          "targets": {
+            "value": {
+              "geo": [
+                "msk"
+              ]
+            }
+          },
+          "volume": 5000,
+          "cpm": 10.0,
+          "min_vol": 0,
+          "ad_frequency_limit": {
+            "value": {
+              "d": 99999
+            }
+          }
+        },
+        "ads": {},
+        "current_report": {},
+        "max_budget": 10.0,
+        "min_impressions": 1000,
+        "budget_tolerance": 10.0,
+        "bid_direction": "minimize",
+        "min_bid": 10.5,
+        "max_bid": 10.9,
+        "search_accuracy": 0.01,
+        "mode": 1
+      },
+      "legacy": {
+        "result": {
+          "recommended_bid": 10.9,
+          "expected_impressions": 0,
+          "expected_spend": 0.0,
+          "cannibalization": {
+            "per_ad": {},
+            "relative": {},
+            "total": 0
+          }
+        }
+      },
+      "grid": {
+        "status": "feasible_on_grid",
+        "selected": {
+          "bid": 10.5,
+          "impressions": 1047,
+          "spend": 10.9935,
+          "total_cannibalization": 0,
+          "feasible": true,
+          "report": {
+            "ad_new": 1047
+          }
+        },
+        "evaluations": 2,
+        "feasible_points": 2
+      },
+      "elapsed_seconds": 0.004485
+    }
+  ]
+}

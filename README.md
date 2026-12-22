@@ -91,6 +91,7 @@ The repository's [pytest.ini](pytest.ini) configures the source and test import 
 ## Benchmarks and research
 
 The [benchmark index](docs/benchmark/README.md) explains each experiment, its findings, limitations, and where to find the reports, tables, and plots. Benchmark runners remain in [benchmarks/](benchmarks/README.md); saved results live in `docs/benchmark/`.
+The [bid forecasting review](docs/bid_forecast_algorithms.md) covers the forecast API, the search audit and related research.
 
 ## Usage examples
 

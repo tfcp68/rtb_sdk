@@ -405,67 +405,43 @@ In both cases the forecast is one LP solution and the revenue arithmetic.
 
 ### Inverse problem: the recommended bid
 
-Here the **goal** is known — the required volume over the period — and the minimum bid that ensures it is sought.
+The goal is a minimum period volume M under an effective money budget
+B_eff = B * (1 + budget_tolerance / 100). A candidate CPM b > 0 sets the campaign
+quota to floor(1000 * B_eff / b); the seasonal LP predicts its volume I(b).
+Spend is I(b) * b / 1000 in the SDK's own-CPM payment model.
 
-**Translating the budget into target impressions.** If the budget is given in impressions, the goal coincides with it: $\text{target} = \text{budget}$. If in money — the goal **depends on the bid itself**:
+I(b) is not generally monotone: a larger price changes the allocation objective
+while reducing the budget-derived quota. Cannibalization can also split feasible
+prices into disconnected sets. The December 2026 implementation therefore
+searches a finite price grid in the requested direction, including both bounds,
+and selects the first measured feasible point. This is exact on the declared
+grid, not on the continuum. An evaluation limit may stop the search early.
 
-$$\text{target}(cpm) = \frac{\text{budget}\cdot 1000}{cpm}$$
+`forecast_bid_detailed` distinguishes feasible, infeasible-on-grid and
+search_exhausted results. Missing solutions do not create a synthetic report
+of zero competitor delivery. Best-effort points remain separate from valid
+recommendations. The compatibility wrapper `forecast_bid` raises NO_SOLUTION
+for unsuccessful searches. With `allow_counter_offer=True`, a proven infeasible
+grid can instead produce a measured midpoint offer that relaxes only the requested
+impression goal. Its `guaranteed_impressions` applies a configurable haircut
+(default 10%); it is not a statistical delivery confidence bound.
+See the [API](README.md#forecast_bid).
 
-This dependence is nonlinear and decreasing in `cpm`, so with a money budget the goal is recomputed at each search step rather than fixed in advance.
+Free modes 1 and 3 reallocate competitors; mode 2 freezes their volumes;
+mode 4 caps the sum of absolute non-negative impression losses relative to
+current_report. Period ad.min_vol values are checked after allocation, because
+the current seasonal preparation and Ad conversion discard LP minima.
+This check is not a new joint optimization with guaranteed lower bounds.
 
-**The monotonicity property — the basis for the search.** The campaign's forecast volume $\text{impressions}(cpm)$ **does not decrease** in the bid: by raising `cpm`, the campaign wins no fewer auctions than before. This monotonicity turns bid selection into a **binary search** over the interval $[\text{min bid},  \text{max bid}]$: at each step the candidate midpoint `cpm` is taken, the base measurement is performed, and it is checked whether the goal is reached
+#### Theoretical ceiling
 
-$$\text{impressions}(cpm)  \ge  \text{target}(cpm).$$
+For a fixed campaign cap, removing competitors gives a modeled inventory ceiling.
+In bid forecasting the cap itself depends on the price, so one must not assume
+that delivered volume is independent of CPM. Targeting, user distribution,
+frequency limits and future traffic still determine realized capacity.
 
-If reached — the bid can be lowered (move the right bound), otherwise — raised (move the left). In $\lceil\log_2((\text{max bid}-\text{min bid})/\varepsilon)\rceil$ iterations the interval contracts to the minimum sufficient bid `recommended_bid`. Each iteration is a seasonal balancing run, so the cost of the forecast equals the cost of one balancing times the number of search steps.
-
-```mermaid
-flowchart TD
-    IN["goal (budget), period,\nbid interval [min_bid, max_bid],\nour campaign + competing campaigns"]
-    TGT["target(cpm):\n= budget            (impressions)\n= budget·1000/cpm   (money)"]
-    MID["candidate cpm = interval midpoint"]
-    LP["base measurement:\nseasonal balancing → impressions(cpm)"]
-    CHECK{"impressions(cpm) ≥ target(cpm)?"}
-    DOWN["goal reached →\nlower the upper bound"]
-    UP["goal not reached →\nraise the lower bound"]
-    DONE["interval converged →\nrecommended_bid, impressions, spend,\ncannibalization report"]
-
-    IN --> TGT --> MID --> LP --> CHECK
-    CHECK -->|yes| DOWN --> MID
-    CHECK -->|no| UP --> MID
-    CHECK -.->|bounds converged| DONE
-```
-
-**Unreachable goal.** If even at `max_bid` the volume is less than the goal, a minimum sufficient bid does not exist. The forecaster returns the maximum achievable volume together with the bid.
-
-**Cannibalization.** Raising the input campaign's bid while the competing campaigns are freely reoptimized takes traffic away from them. Each campaign's loss is the difference between its volume before and after the input campaign arrives:
-
-$$\Delta[ad] = \text{volume}_{\text{before}}[ad] - \text{volume}_{\text{after}}[ad], \qquad \text{(}\Delta > 0 \Rightarrow \text{loss)}$$
-
-The total cannibalization $\sum_{ad}\Delta[ad]$ and its share of the competitors' previous volumes are part of the forecast report: they show the "price" of our volume for the rest of the inventory.
-
-#### Variants of competing campaign behavior
-
-The inverse problem exists in several variants — they differ in what the competing campaigns are allowed to do within each measurement. The bid search and the goal check are the same in all variants; only the behavior of the competing campaigns and, as a consequence, the cannibalization change.
-
-| Variant | What happens to competitors | Base function | Cannibalization |
-| ------- | ------------------ | --------------- | -------------- |
-| **Free** | reoptimized jointly with the input campaign | free balancing | possible |
-| **Frozen** | volumes fixed, only the free capacity is given | adding without rebalancing | absent ($=0$) |
-| **With a `min_vol` guarantee** | optimized freely, but the input campaign is rigidly guaranteed a lower bound | balancing with `min_vol` | possible |
-| **With a cannibalization threshold** | like free, but the loss of **each** competitor individually is bounded above | free balancing and a threshold check | each $\le$ the given threshold |
-
-The **threshold** variant requires checking **two** conditions at each step simultaneously — whether the goal is reached *and* whether **no** competing campaign loses more than allowed:
-
-$$\text{impressions}(cpm) \ge \text{target}(cpm) \quad\text{AND}\quad \forall ad:   \frac{\Delta[ad]}{\text{volume}_{\text{before}}[ad]} \le \text{cannibalization}_{\max}.$$
-
-The threshold $\text{cannibalization}_{\max}$ is **set by the user** — it is the maximum allowed loss of an **individual** competing campaign as a **percentage** of its own previous volume (for example, "do not take more than 10% of any campaign's volume"). The constraint is checked for each competitor **individually**: a single campaign crossing the threshold is enough for the candidate bid to be rejected. If the conditions are incompatible (the goal is achievable only at the cost of exceeding the threshold for at least one competitor), the maximum volume that violates the threshold for no one is returned.
-
-#### The theoretical ceiling as a reference point
-
-The limiting case of the inverse problem is a campaign that is **alone in the system**, with no competitors. Then the bid affects nothing, and a single measurement gives the **absolute ceiling** of impressions, determined only by targeting, frequency limits, and the seasonal traffic volume. This ceiling does not depend on `cpm` and serves as an upper bound for all the other variants: no configuration of competing campaigns will allow collecting more than the campaign would take alone.
-
----
+See the [counterexamples, algorithms and research](../../../docs/bid_forecast_algorithms_ru.md)
+and [synthetic delivery comparison](../../../docs/benchmark/bid_forecast/delivery_comparison.md).
 
 ## Algorithms and optimizations
 
@@ -741,42 +717,13 @@ Everything except the target replacement is identical to [`seasonal_balance_traf
 
 ### `forecast_bid` — selecting the recommended bid
 
-The inverse planning problem. **Two constraints** are given — `max_budget` (the budget in money) and `min_impressions` (the minimum required volume) — and `forecast_bid` looks for the bid `cpm` at which the campaign reaches `min_impressions` while staying within `max_budget` (with a tolerance of `budget_tolerance %`). The search direction is set by `bid_direction`:
+The inverse planner uses ordered finite price-grid search with a shared
+candidate evaluator for budget, impression minimum and competitor losses.
+The algorithm, grid contract and failure states are described in
+[the inverse-problem section](#inverse-problem-the-recommended-bid) and the
+[public API](README.md#forecast_bid).
 
-- `'minimize'` — find the **minimum** `cpm` at which the goal is reached;
-- `'maximize'` — find the **maximum** `cpm` within the budget.
-
-**Budget tolerance.** `budget_tolerance` is the allowed overrun of `max_budget` in **percent** (default `0` — the budget is strict). During the check the spend is compared not with the budget itself but with its "softened" version:
-
-$$\text{effective budget} = \text{max budget} \cdot \left(1 + \frac{\text{budget tolerance}}{100}\right)$$
-
-For example, with `max_budget = 50000` and `budget_tolerance = 5` a candidate bid is acceptable as long as the spend does not exceed `52500`. `budget_tolerance` compensates for the discreteness of impressions: with a strict comparison a suitable `cpm` might not be found, slightly exceeding the exact budget.
-
-At each step the budget is converted to the ad's quota `max_volume(cpm) = max_budget · 1000 / cpm`. Since the forecast volume is monotone in the bid (see ["Inverse problem"](#inverse-problem-the-recommended-bid)), `cpm` is found by **binary search** on the interval `[min_bid, max_budget · 1000 / min_impressions]`: at each step a trial `cpm` is run through the seasonal balancing, and it is checked whether `min_impressions` is collected without exceeding the budget. It returns the recommended bid, the expected impressions and spend, and also the competitors' cannibalization.
-
-```
-forecast_bid(parameters with mode):
-    [lo, hi] ← [min_bid, max_budget · 1000 / min_impressions]
-    binary search for cpm in [lo, hi] by bid_direction:
-        ad.volume ← max_budget · 1000 / cpm
-        result ← measurement by mode (competitors + the ad at bid cpm)
-        ok ← volume(result) ≥ min_impressions AND spend ≤ max_budget·(1 + budget_tolerance/100)
-        minimize: ok → lower the upper bound, otherwise raise the lower
-        maximize: ok → raise the lower bound, otherwise lower the upper
-    return the recommended bid, expected impressions/spend, cannibalization
-```
-
-**Four environment modes (`mode = 1..4`).** The mode selects what the competing campaigns are allowed to do within each measurement (see ["Behavior variants"](#variants-of-competing-campaign-behavior)); the bid search and the goal check are the same in all modes.
-
-| `mode` | Competitor behavior | Base measurement function | Cannibalization |
-| ------ | --------------------- | ---------------------- | -------------- |
-| **1** | reoptimized freely | [`seasonal_balance_traffic`](#seasonal_balance_traffic) with all campaigns | possible |
-| **2** | frozen at `current_report` | [`seasonal_add_new_balanced_campaign`](#seasonal_add_new_balanced_campaign) | absent (`= 0`) |
-| **3** | free, the input campaign is guaranteed `min_vol` from `Ad` | [`seasonal_balance_traffic`](#seasonal_balance_traffic) with `min_vol` | possible |
-| **4** | like mode 1, but the loss of **each** competitor is bounded by `max_cannibalization` | [`seasonal_balance_traffic`](#seasonal_balance_traffic) + threshold check | each ≤ threshold |
-
-Cannibalization is computed identically in all modes: `Δ[ad] = current_report[ad] − result[ad]`. In mode 4 a candidate bid is rejected if at least one competitor loses more than `max_cannibalization %` of its previous volume.
-
-**Unreachable goal.** If the goal is unreachable even at the boundary of the range (and in mode 4 — unreachable without exceeding the threshold for at least one competitor), the best result within the constraints is returned.
-
-The full formulation (the forward/inverse problem, environment modes, the cannibalization threshold) is in the section ["Forecasting"](#forecasting-campaign-results-and-the-recommended-bid).
+Expected spend is impression count times CPM / 1000. This is an internal
+own-CPM planning assumption; external second-price payments need a different
+cost model. Search correctness and forecast accuracy are separate: random or
+shifted traffic may under-deliver even at a valid modeled price.

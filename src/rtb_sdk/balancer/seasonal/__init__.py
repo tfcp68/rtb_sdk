@@ -88,7 +88,10 @@ from rtb_sdk.balancer.seasonal.balance import (
 
 from rtb_sdk.balancer.seasonal.open import open_balance_traffic
 
-from rtb_sdk.balancer.seasonal.forecast import forecast_bid
+from rtb_sdk.balancer.seasonal.forecast import forecast_bid, forecast_bid_detailed
+from rtb_sdk.balancer.seasonal.pacing import (
+    PacingDecision, SeasonalPacingController, seasonal_progress,
+)
 
 __all__ = [
     # types
@@ -133,4 +136,8 @@ __all__ = [
     "open_balance_traffic",
     # level-3 functions (forecast.py) — bid forecaster
     "forecast_bid",
+    "forecast_bid_detailed",
+    "PacingDecision",
+    "SeasonalPacingController",
+    "seasonal_progress",
 ]

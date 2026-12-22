@@ -6,6 +6,10 @@ runners, simulator engines and campaign configurations.
 
 | Runner | Purpose | Default report location |
 | --- | --- | --- |
+| `bid_forecast/compare_search.py` | Audit recommended bids against an exhaustive finite-grid reference on synthetic LP cases. | `docs/benchmark/bid_forecast/` via `--output` |
+| `bid_forecast/simulate_delivery.py` | Compare legacy/fixed forecasts with SDK-filtered synthetic delivery across random seeds and execution policies. | `docs/benchmark/bid_forecast/` via `--output-dir` |
+| `bid_forecast/counter_offer_suite.py` | Measure midpoint counter offers for infeasible requests and replay delivery against the accepted minimum. | `docs/benchmark/bid_forecast/counter_offer/` |
+| `bid_forecast/realistic_suite.py` | Compare bid search and delivery at closer CPMs and different buyer capacities. | `docs/benchmark/bid_forecast/realistic/` |
 | `run_benchmark.py` | Synthetic comparison of classic auctions, hybrids, balancer allocation and AdWords A2/A3. | `docs/benchmark/auction/synthetic/` |
 | `run_benchmark_quick.py` | Reduced synthetic matrix with 10k/100k requests. | `docs/benchmark/auction/synthetic/` |
 | [log_benchmark](log_benchmark/README.md) | Replay prepared traffic with the full filter chain. | `docs/benchmark/auction/log_replay/` |

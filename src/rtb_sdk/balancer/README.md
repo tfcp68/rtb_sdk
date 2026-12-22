@@ -688,7 +688,7 @@ class BidForecastParams(SeasonalBalancingParams, total=False):
     min_bid:             float             # lower CPM bound for the search
     ads:                 dict[AdId, Ad]    # competitors (modes 1–4)
     current_report:      BalanceResult     # current distribution (the base for the cannibalization Δ)
-    search_accuracy:     float             # accuracy of the binary search over CPM
+    search_accuracy:     float             # fallback price-grid spacing (default 0.5)
     max_cannibalization: float             # cannibalization threshold (mode 4 only)
     mode:                ForecastMode      # 1..4
 ```
@@ -700,12 +700,14 @@ class BidForecastParams(SeasonalBalancingParams, total=False):
 | `min_impressions` | `int` | all | Minimum required number of impressions |
 | `budget_tolerance` | `float` | all | Allowed budget overrun, % (default `0`) |
 | `bid_direction` | `BidDirection` | all | `'minimize'` — find the minimum CPM; `'maximize'` — the maximum |
-| `min_bid` | `float` | all | Lower CPM bound for the binary search |
+| `min_bid` | `float` | all | Lower CPM bound, included in the price grid |
 | `ads` | `dict[AdId, Ad]` | all | Competitors |
 | `current_report` | [`BalanceResult`](#balanceresult) | 2, 4 | Current distribution — the base for computing cannibalization |
-| `search_accuracy` | `float` | all | Accuracy of the binary search over CPM |
-| `max_cannibalization` | `float` | 4 | Maximum allowed loss of **each** competitor individually (% of its previous volume) |
+| `search_accuracy` | `float` | all | Fallback grid spacing when bid_tick is omitted |
+| `max_cannibalization` | `float` | 4 | Maximum total lost impressions across competitors (absolute count) |
 | `mode` | `ForecastMode` | — | Forecast mode `1..4` (see [Four modes](#four-modes-via-mode14)) |
+| `allow_counter_offer` | `bool` | all | Offer a lower volume at the midpoint CPM after grid infeasibility (default `False`) |
+| `counter_offer_margin_percent` | `float` | all | Reduce forecast impressions by this percentage for the offered minimum; strictly between 0 and 100 (default `10`) |
 
 There is no separate builder; it is created as a dictionary directly:
 
@@ -903,6 +905,8 @@ class BidForecastResult(TypedDict):
     expected_impressions: int                           # impressions at recommended_bid
     expected_spend:       float                         # expected_impressions × recommended_bid / 1000
     cannibalization:      CannibalizationReport | None  # None if there are no competitors (mode 2: cannibalization = 0)
+    is_counter_offer:     NotRequired[bool]              # True only for a counter offer
+    guaranteed_impressions: NotRequired[int]             # offered minimum with a safety margin
 ```
 
 | Field | Type | Description |
@@ -1864,7 +1868,7 @@ All three forecasters work over a **date range** — they accept [`SeasonalBalan
 | **2** | A single hour with frequency limits | [`balance_traffic`](#balance_traffic), [`add_new_balanced_campaign`](#add_new_balanced_campaign), [`predict_rebalance`](#predict_rebalance), [`balance_by_sellout`](#balance_by_sellout) | One hour |
 | **3a** | Forecaster of results without targeting | [`open_balance_traffic`](#open_balance_traffic) | Date range |
 | **3b** | Forecaster of results with targeting | [`seasonal_balance_traffic`](#seasonal_balance_traffic) | Date range |
-| **3c** | Forecaster of the recommended bid | [`forecast_bid`](#forecast_bid) | Date range + binary search over CPM |
+| **3c** | Forecaster of the recommended bid | [`forecast_bid`](#forecast_bid) | Date range + ordered finite price-grid search |
 
 ---
 
@@ -2117,7 +2121,7 @@ class BidForecastParams(SeasonalBalancingParams, total=False):
     min_bid:             float             # lower CPM bound for the search
     ads:                 dict[AdId, Ad]    # competitors (modes 1–4)
     current_report:      BalanceResult     # current distribution (the base for the cannibalization Δ)
-    search_accuracy:     float             # accuracy of the binary search over CPM
+    search_accuracy:     float             # fallback price-grid spacing (default 0.5)
     max_cannibalization: float             # cannibalization threshold (mode 4 only)
     mode:                ForecastMode      # 1..4
 ```
@@ -2125,73 +2129,158 @@ class BidForecastParams(SeasonalBalancingParams, total=False):
 #### `forecast_bid`
 
 ```python
-def forecast_bid(
-    params: BidForecastParams,
-) -> BidForecastResult
+from rtb_sdk.balancer.seasonal import forecast_bid, forecast_bid_detailed
+
+result = forecast_bid_detailed(params)
+if result['status'] == 'feasible':
+    print(result['recommended_bid'], result['expected_impressions'])
+    print(result['report'])  # distribution to execute online
+else:
+    print(result['status'], result['reason'], result['best_effort'])
 ```
 
-The public function for bid forecasting modes 1–4. The mode is selected by the field `params['mode']`.
+The search evaluates a finite price grid in ascending or descending order and
+returns the first feasible price. `bid_tick` is the spacing; if omitted it uses
+`search_accuracy` (default 0.5 CPM). The grid is anchored at `min_bid` and always
+includes `max_bid`, even when the last interval is shorter than one tick.
+Optimality is on this declared grid, not all real-valued CPMs. No monotonicity
+assumption is needed.
+
+If `max_bid` is omitted, its bound is effective_budget * 1000 / min_impressions.
+A finite explicit bound is required when min_impressions is zero. Equal bounds
+are measured once; reversed bounds and invalid numbers raise
+`BalancerError(INPUT_VALIDATION_ERROR)`.
+
+`budget_tolerance` increases the effective budget in both the impression quota
+and spend checks. At zero CPM, the physical traffic count caps the quota. As in
+the previous API, the monetary quota replaces the original `Ad.volume`.
+
+Set `search_method='adaptive_grid'` to sample bounds, nine coarse nodes and
+neighbouring ticks around competitor CPMs, then refine intervals, prioritizing
+feasibility transitions. It uses the same grid, evaluator and `max_evaluations`
+limit. For example:
+
+```python
+fast = forecast_bid_detailed({**params, 'search_method': 'adaptive_grid',
+                              'max_evaluations': 32})
+print(fast['status'], fast['search']['optimality'])
+```
+
+A feasible sample can have `optimality='unresolved'`: better unmeasured prices
+may remain. An absent sample is `search_exhausted` unless the entire grid was
+checked. `grid` optimality requires all ticks better than the chosen price to
+have been measured. `search.evaluated_bids` records measurements in order.
+The default remains `discrete_grid`.
 
 #### Result type
 
+`forecast_bid` retains `BidForecastResult`: recommended_bid, expected_impressions,
+expected_spend and cannibalization. When no bid is found it now raises
+`BalancerError(NO_SOLUTION)` rather than returning an unmeasured boundary.
+
+To offer a smaller campaign when the requested minimum is unreachable, opt in:
+
 ```python
-class CannibalizationReport(TypedDict):
-    per_ad:   dict[AdId, int]   # each campaign's loss in impressions (> 0 = loss)
-    relative: dict[AdId, float] # % of current_report[ad_id]
-    total:    int               # total loss across all competitors
-
-class BidForecastResult(TypedDict):
-    recommended_bid:      float                # the CPM found (min or max depending on bid_direction)
-    expected_impressions: int                  # impressions at recommended_bid
-    expected_spend:       float                # expected_impressions × recommended_bid / 1000
-    cannibalization:      CannibalizationReport | None  # None if there are no competitors
+offer = forecast_bid({**params, 'min_bid': 10., 'max_bid': 20.,
+                      'allow_counter_offer': True,
+                      'counter_offer_margin_percent': 10.})
+if offer.get('is_counter_offer', False):
+    print(offer['recommended_bid'])         # 15.0 CPM: arithmetic midpoint
+    print(offer['expected_impressions'])    # measured forecast at this CPM
+    print(offer['guaranteed_impressions'])  # floor(forecast * 0.9)
 ```
 
-#### Four modes (via `mode=1..4`)
+Successful forecasts keep their existing fields. Only a counter offer adds
+`is_counter_offer=True` and `guaranteed_impressions`. Budget, frozen competitor
+volumes, campaign minima (`ad.min_vol`) and cannibalization limits still apply;
+only the requested `min_impressions` is relaxed. No offer is returned if its
+conservative minimum is zero or its midpoint violates another constraint.
+Those cases still raise `NO_SOLUTION` in the compatibility API.
 
-| mode | Name | Internal mechanism |
-|------|------|--------------------|
-| 1 | Free optimization / cannibalization | [`seasonal_balance_traffic`](#seasonal_balance_traffic) with all campaigns |
-| 2 | Competitors frozen | `seasonal_add_new_balanced_campaign` |
-| 3 | `min_vol` guarantee + free cannibalization | [`seasonal_balance_traffic`](#seasonal_balance_traffic) with `min_vol` from [`Ad`](#ad) |
-| 4 | Cannibalization ≤ threshold | [`seasonal_balance_traffic`](#seasonal_balance_traffic) + `max_cannibalization` check |
+The fallback runs only after the entire grid is proven infeasible, never after
+`search_exhausted`. It uses `(min_bid + max_bid) / 2`, with the same inferred
+upper bound if `max_bid` was omitted; an empty inferred interval has no offer.
+The midpoint may lie between grid ticks. An already measured midpoint is reused;
+otherwise opt-in fallback adds **at most one LP measurement** beyond the
+`max_evaluations` search limit. It is included in `search.evaluations` and
+`search.evaluated_bids`.
 
-**mode=1** — all campaigns (including ours) are **freely reoptimized**. Cannibalization shows how many impressions the competitors lose when our CPM changes. A binary search by `bid_direction` over the range `[min_bid, max_budget × 1000 / min_impressions]`.
+The margin is a configurable conservative haircut, not a calibrated probability
+of delivery. Establishing a probability requires forecast-error data.
 
-**mode=2** — the competitors' volumes are **frozen** at `current_report`. Our campaign gets only the unused capacity. Cannibalization = 0 — nobody loses anything.
+`forecast_bid_detailed` additionally returns:
 
-**mode=3** — our ad gets a hard lower bound `min_vol` (taken from [`Ad`](#ad) as is). The competitors are optimized freely.
+| Field | Meaning |
+| --- | --- |
+| `status` | `feasible`, `infeasible` on the declared grid, `search_exhausted`, or opt-in `counter_offer` |
+| `recommended_bid` | A measured feasible CPM or counter-offer midpoint, otherwise `None` |
+| `report` | Measured campaign volumes for a recommendation or counter offer, otherwise `None` |
+| `best_effort` | Best measured admissible point below the goal; separate from a recommendation |
+| `reason` | Rejection/search reason, otherwise `None` |
+| `search` | Method, tick, evaluation count and grid/unresolved optimality |
+| `guaranteed_impressions` | Present only for `counter_offer`: forecast reduced by the configured margin and rounded down |
 
-**mode=4** — like mode 1 (free optimization), but with an **upper bound on cannibalization**. `max_cannibalization` is the maximum allowed loss of an **individual** competitor in % of its own previous volume; it is checked for **each** competitor separately (a single campaign over the threshold is enough to reject the bid). If the goal is unreachable without exceeding the threshold for at least one competitor, the best result within the constraint is returned.
+`max_evaluations` defaults to 10000 and limits search LP measurements (the opt-in
+counter-offer check can add one measurement). A work-limit
+failure is `search_exhausted`, not a proof that the grid is infeasible. Numerical
+and input errors from the solver are propagated; only LP `NO_SOLUTION` rejects
+a candidate. The original inputs are not mutated.
 
-#### General scheme of the mechanism (modes 1–4)
+#### Four modes
 
-```mermaid
-flowchart TD
-    IN["BidForecastParams\nmax_budget + min_impressions\nbid_direction + min_bid\nad + ads + current_report, mode=1..4"]
+| Mode | Competitor behavior |
+| --- | --- |
+| 1 | Rebalanced freely |
+| 2 | Frozen to current_report; a changed frozen volume rejects the candidate |
+| 3 | Compatibility alias for mode 1 |
+| 4 | Free rebalancing with a cap on total lost impressions |
 
-    VOLUME["max_volume(cpm)\n= max_budget × 1000 / cpm\n(the ad's LP quota)"]
+`max_cannibalization` is an absolute **sum** of non-negative losses, not a
+percentage per competitor. Relative percentages remain available in the report.
+`ad.min_vol` is checked against the returned period report in all modes.
+The underlying seasonal/Ad conversion currently discards LP minima; this check
+rejects under-delivery but does not impose a new lower-bound allocation on the LP.
 
-    DIR{"bid_direction?"}
+Forecast volume is an LP estimate, not guaranteed realized delivery. See the
+[implementation and research review](../../../docs/bid_forecast_algorithms.md)
+and [forecast versus simulation](../../../docs/benchmark/bid_forecast/delivery_comparison.md).
 
-    SEARCH_MIN["minimize\nfind min cpm\nwhere impressions ≥ min_impressions\n+ spend ≤ max_budget × (1+tol)"]
-    SEARCH_MAX["maximize\nfind max cpm\nwhere impressions ≥ min_impressions\n+ spend ≤ max_budget × (1+tol)"]
 
-    subgraph LP["LP for the cpm candidate (ad.volume = max_volume(cpm))"]
-        M1["mode=1: seasonal_balance_traffic\nall campaigns free"]
-        M2["mode=2: seasonal_add_new_balanced_campaign\ncompetitors frozen"]
-        M3["mode=3: + min_vol from Ad"]
-        M4["mode=4: + check cannibalization ≤ max_cannibalization"]
-    end
+#### Seasonal delivery pacing
 
-    DONE["recommended_bid\nexpected_impressions, expected_spend\ncannibalization\nreturn BidForecastResult"]
+`SeasonalPacingController` is a separate feedback controller; it consumes actual
+cumulative impressions and spend. `seasonal_progress(period, seasonal_context,
+now)` computes elapsed traffic mass with normalized hourly weights, including
+partial hours. Missing hourly weights are zero; an empty profile raises ValueError.
 
-    IN --> VOLUME --> DIR
-    DIR -->|minimize| SEARCH_MIN
-    DIR -->|maximize| SEARCH_MAX
-    SEARCH_MIN --> LP
-    SEARCH_MAX --> LP
-    LP --> DONE
+```python
+from rtb_sdk.balancer.seasonal import SeasonalPacingController, seasonal_progress
+
+pacing = SeasonalPacingController(
+    budget=100, minimum=1000, planned_impressions=1200,
+    initial_bid=10, min_bid=1, max_bid=100,
+)
+progress = seasonal_progress(params['period'], params['seasonal_context'], now)
+decision = pacing.update(progress=progress, impressions=served, spend=spent,
+                         remaining_inventory=remaining_eligible_requests)
+allowed = pacing.can_serve(progress=progress, impressions=served,
+                           spend=spent, bid=actual_cpm)
 ```
 
-Cannibalization in all modes: `Δ[ad_id] = current_report[ad_id] - result[ad_id]`.
+Update once per control interval. The error is normalized impression deficit
+minus normalized spending excess; the weight is multiplied by exp(gain * error)
+with a bounded log step and multiplier bounds. The bid is initial_bid times the
+multiplier, clipped to price bounds and affordable remaining CPM for the minimum.
+If the minimum is unaffordable at min_bid, the bid stays at min_bid and the
+status is `minimum_unreachable`. Other statuses are `active`, `completed`,
+`period_ended` and `budget_exhausted`. The inventory argument must be a caller's
+estimate of remaining eligible opportunities; the controller cannot observe the future.
+
+For internal allocation multiply the selected campaign's `ads_distribution`
+weight by `decision.weight_multiplier` relative to the original LP weight.
+Keep its actual CPM fixed. For an external first-price auction `decision.bid`
+is a candidate price, usable while active. Call `can_serve` before every serve:
+it enforces money, CPM bounds, the total plan and its cumulative seasonal ceiling.
+The internal benchmark changes weights every 100 requests. Feedback and seasonal
+caps can reduce delivery when inventory arrives earlier than forecast; minimum
+impressions remain a model prediction.
